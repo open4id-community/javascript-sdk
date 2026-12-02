@@ -1,7 +1,7 @@
 # Open4ID Web SDK
 
 [![npm version](https://img.shields.io/npm/v/@open4id/sdk)](https://www.npmjs.com/package/@open4id/sdk)
-![license](https://img.shields.io/npm/l/@open4id/sdk)
+[![license](https://img.shields.io/npm/l/@open4id/sdk)](./LICENSE)
 
 Framework-agnostic JavaScript SDK for Open4ID player authentication:
 OAuth Authorization Code + PKCE, social provider popups (Google, GitHub,
@@ -29,6 +29,132 @@ shows the exact callback values to paste at each provider console
 npm install @open4id/sdk
 ```
 
+### Step 2 — Create the client and bootstrap once
+
+```ts
+import { createAuthClient, SessionStorageSessionStore } from '@open4id/sdk';
+
+const auth = createAuthClient({
+  appId: 'app_0123abcd',               // from your Open4ID application
+  environment: 'production',           // development | sandbox | production
+  publicSdkKey: 'sdk_pk_...',         // public key only — never the secret key
+  endpoint: 'https://id.open4id.com/api', // optional — this production URL is the default; development uses its own URL
+  redirectUri: 'https://game.example.com/open4id/callback', // exact registered URI
+  // Opt-in: remember login across reloads (default is memory-only, lost on reload).
+  // storage: new SessionStorageSessionStore('open4id.session.app_0123abcd'),
+});
+
+await auth.bootstrap({ platform: 'web' });
+```
+
+### Step 3 — Drop in the login dialog
+
+```html
+<dialog id="login-dialog">
+  <open4id-auth id="login"></open4id-auth>
+</dialog>
+```
+
+```ts
+import { defineOpen4IDAuthElement } from '@open4id/sdk/ui';
+
+defineOpen4IDAuthElement();
+// `!`: the element exists (same markup above); showGameLobby/showLandingPage are yours.
+const login = document.querySelector('open4id-auth')!;
+const dialog = document.querySelector('dialog')!;
+login.setBootstrap(auth.getBootstrap());
+login.setAuthClient(auth);
+login.addEventListener('open4id-signed-in', () => {
+  dialog.close();
+  showGameLobby(auth.getSession());
+});
+login.addEventListener('open4id-signed-out', () => showLandingPage());
+login.addEventListener('open4id-account-deleted', () => showLandingPage());
+
+dialog.showModal(); // open it from your Login button
+```
+
+Email/password, sign-up, guest, Google, GitHub, Facebook, and Apple all
+render inside — no provider code on your side.
+
+### Step 4 — Use the session
+
+```ts
+auth.getSession();        // { accessToken, expiresAt, scope, userId } or null
+auth.getCachedUser();     // { sub, email? } or null
+await auth.ensureSession(); // no-op when still valid, rotates when near expiry
+```
+
+### Step 5 — Refresh, sign out, delete
+
+```ts
+await auth.ensureSession();  // call before important calls
+await auth.signOut();        // revoke server-side, clear local state
+await auth.deleteAccount();  // permanent; needs a signed-in session
+await auth.requestAccountDeletion('player@example.com'); // signed-out: emails a single-use deletion link
+```
+
+### Notice:
+- **Remember login across reloads:** pass `storage: new SessionStorageSessionStore('open4id.session.<appId>')` (see Sessions).
+
+### App-open analytics (optional)
+
+Call `appOpen()` once per page load to feed the dashboard's opens/devices
+counters. It is fire-and-forget: it never throws and never blocks startup.
+
+```ts
+auth.appOpen(); // cold start; resolves even when the network fails
+auth.getDeviceId();   // locally minted installation id (device_id)
+auth.resetDeviceId(); // debug/support reset hook
+```
+
+The id is a random UUID v4 minted locally and persisted in `localStorage`
+(memory-only when storage is unavailable). It is **attribution metadata,
+not a credential** — the server stores only a salted hash of it, clears it
+with the retention windows, and the id can never sign anything in.
+
+### Publisher events (`trackEvent`)
+
+`appOpen()` is automatic tracking. `trackEvent()` is the explicit one: call
+it when something the publisher cares about happened, and the Portal's
+**Events** tab charts it. Nothing calls it for you, and it never touches the
+install/open/MAU numbers.
+
+```ts
+auth.trackEvent('level_completed');                       // count
+auth.trackEvent('level_completed', { value: 42 });        // numeric aggregate
+auth.trackEvent('shop_opened', { occurredAt: nowSeconds }); // replay a buffered event
+auth.trackEvent('boss_defeated', { origin: 'https://game.example.com' }); // SSR only
+```
+
+- **Name**: lowercase snake_case, 2–40 characters. `open4id.*` is reserved
+  for automatic tracking and is refused, as are arbitrary properties — v1
+  stores a numeric `value` only.
+- **Pre-declared keys**: the Events tab is an allow-list — create the
+  event in the Portal first. The server silently discards entries whose
+  key is not a declared, active event (the batch answers with the
+  discarded count in `rejected`); siblings still write.
+- **Buffering**: events are queued and sent in batches of up to 20, at most
+  10 s after the first one. 100 events / 7 days survive in `localStorage`, so
+  a reload or a closed tab does not lose the tail. `pagehide` flushes the
+  pending batch with `sendBeacon` where available.
+- **Attribution**: when a session exists the batch carries its bearer, so the
+  event is attributed to the player (`last_user_id`). A signed-out or stale
+  session never blocks the send.
+- **Delivery**: transient failures (network, `429`, `5xx`) retry up to five
+  times with backoff; permanent ones (`400`, `401`, `413`) drop the batch.
+  Core API is at-least-once here, so a retry can inflate counts — treat the
+  numbers as usage trends, not an audit trail.
+- **Never throws**: `trackEvent()` is fire-and-forget. An uninitialized
+  client, an invalid name/value/timestamp, and every server error are
+  absorbed; invalid calls log one console warning and are dropped.
+- **Opting out**: `auth.setTrackingEnabled(false)` clears the buffered and
+  persisted event queue and stops sending. It does **not** affect
+  `appOpen()`, which stays a per-call host decision.
+
+Direct using? Import from CDN instead of installing:
+`https://unpkg.com/@open4id/sdk@1.1.0/dist/index.js`.
+
 ## Runnable web examples
 
 This repository includes two no-build browser examples:
@@ -37,7 +163,7 @@ This repository includes two no-build browser examples:
 - [`web-sdk-minimal-ui`](./web-sdk-minimal-ui/) — the SDK
   `<open4id-auth>` dialog element.
 
-Each example is pinned to `@open4id/sdk@1.0.2` and uses a public SDK key only.
+Each example is pinned to `@open4id/sdk@1.1.0` and uses a public SDK key only.
 Replace the prefilled values with your own application's configuration before
 testing.
 
@@ -165,9 +291,10 @@ auth.trackEvent('boss_defeated', { origin: 'https://game.example.com' }); // SSR
   `appOpen()`, which stays a per-call host decision.
 
 Direct using? Import from CDN instead of installing:
-`https://unpkg.com/@open4id/sdk@1.0.2/dist/index.js`.
+`https://unpkg.com/@open4id/sdk@1.1.0/dist/index.js`.
 
 ## Concepts: dialog element vs headless client
+
 
 The SDK has two surfaces over the same protocol (OAuth Authorization Code
 + PKCE, same token endpoint, same session shape):
@@ -256,15 +383,15 @@ login?.addEventListener('open4id-account-deleted', () => {
 });
 ```
 
-The dialog text is localized: `en` by default, `vi` built in. Set the
-language with the `lang` attribute or `setLocale()`:
+The dialog text is localized: `en` by default, plus `fr`, `tr`, `ja`, and
+`ko`. Set the language with the `lang` attribute or `setLocale()`:
 
 ```html
-<open4id-auth lang="vi"></open4id-auth>
+<open4id-auth lang="fr"></open4id-auth>
 ```
 
 ```ts
-dialog.setLocale('vi'); // 'vi-VN' also works; anything else falls back to English
+dialog.setLocale('fr'); // 'fr-CA' also works; unsupported tags fall back to English
 ```
 
 The dialog brand names the application instead of a generic product
@@ -517,3 +644,28 @@ with `POST /api/server/player_verify_token` (server-to-server namespace,
 `sdk_sk_...` auth alone — no public key needed, app-bound `{active, ...}`
 answer) before trusting it, and owns CORS on its own URL. Publishers
 without a backend ignore this entirely: the default flow is unchanged.
+
+## Payments and entitlements
+
+Web and desktop hosts can sell direct PayPal products through the headless
+client. Configure PayPal, the product, and the allowed HTTPS return URL in the
+Publisher Portal first, then start a checkout:
+
+```ts
+const checkout = await auth.payments.createCheckout({
+  productId: 'premium',
+  returnUrl: 'https://game.example.com/payment/return',
+  platform: 'web', // web | macos | windows | linux
+});
+window.location.assign(checkout.approvalUrl);
+```
+
+A browser return from PayPal is a pending state only: the payment is proven
+by the server-to-server webhook. Read the result with
+`await auth.entitlements.current()`; never unlock paid features from return
+parameters. Eligible `email_and_code` products can check out without a
+session by passing `email`, then activate with
+`auth.payments.activateLicense({ email, code })`; a lost code is rotated with
+`auth.payments.resendLicense(...)`. Store-distributed mobile clients are
+rejected — use the Android/iOS/Flutter SDKs for Play Billing and StoreKit.
+The full walkthrough is in [`USER_GUIDE.md`](USER_GUIDE.md#payments).

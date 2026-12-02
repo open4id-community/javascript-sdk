@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-02)
 
-- **Web examples synchronized**: `web-sdk-minimal` and
-  `web-sdk-minimal-ui` now use the current demo application's public SDK key
-  and remain aligned with the monorepo examples. No SDK package API changed.
+- **Direct PayPal player payments**: `payments.createCheckout({ productId,
+  returnUrl, platform?, email? })` starts a durable server-side checkout for
+  `web`, `macos`, `windows`, or `linux`; store-distributed mobile clients are
+  rejected. `payments.activateLicense({ email, code })` activates an
+  email-and-code license, `payments.resendLicense(...)` rotates a license
+  code, and `entitlements.current()` reads the server-derived entitlements
+  for the signed-in player. A browser return from PayPal is a pending state
+  only: payment is proven by the server-to-server webhook, so hosts refresh
+  entitlements instead of trusting return parameters.
+- **UI locales**: the built-in element and dialog ship `fr`, `tr`, `ja`, and
+  `ko` message tables next to `en` (default) and the undocumented `vi`.
+  `setLocale('fr' | 'tr' | 'ja' | 'ko')`; unknown tags fall back to English.
+  Key parity is enforced by the test suite.
+- SDK request headers identify this release as `1.1.0`.
 
 ## 1.0.2 (2026-11-21)
 
@@ -13,10 +24,6 @@
   installation preserves the guest identity.
 - Player API request bodies consistently include the existing `device_id`
   attribution field.
-- SDK request headers identify this release as `1.0.2`.
-
-## 1.1.0 (unreleased)
-
 - **Publisher events**: `trackEvent(name, { value?, occurredAt?, origin? })` on
   `Open4IDClient` and `Open4IDAuthClient` sends `POST /client/events`, the
   explicit counterpart of the automatic `appOpen()` ping. Events are batched
@@ -35,6 +42,7 @@
   fallback happened to be stable). Device-salted app-open and event rows
   therefore looked like a new installation per call. The id is now stable
   across reads and instances on one origin.
+- SDK request headers identify this release as `1.0.2`.
 
 ## 1.0.0 (2026-11-15)
 

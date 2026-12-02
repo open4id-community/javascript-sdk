@@ -30,8 +30,8 @@ npm install @open4id/sdk
 ```
 
 For an example host, see
-[`web-sdk-minimal`](web-sdk-minimal/) or
-[`web-sdk-minimal-ui`](web-sdk-minimal-ui/).
+[`web-sdk-minimal`](../../examples/web-sdk-minimal) or
+[`web-sdk-minimal-ui`](../../examples/web-sdk-minimal-ui).
 
 ## Publisher setup
 
@@ -104,7 +104,7 @@ const login = document.querySelector('open4id-auth')!;
 const dialog = document.querySelector<HTMLDialogElement>('#login-dialog')!;
 login.setAuthClient(auth);
 login.setBootstrap(bootstrap);
-login.setLocale('en'); // English or Vietnamese ("vi")
+login.setLocale('en'); // en (default), fr, tr, ja, ko; others fall back to en
 login.addEventListener('open4id-signed-in', () => dialog.close());
 login.addEventListener('open4id-signed-out', () => {
   // Update your account UI.
