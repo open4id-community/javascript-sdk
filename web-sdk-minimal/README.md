@@ -8,7 +8,7 @@ GitHub / Facebook / Apple popup sign-in, session refresh, sign-out,
 account deletion, app-open analytics, and the signed-out deletion
 request.
 
-It consumes the published `@open4id/sdk@1.1.0` from `esm.sh` (pinned in
+It consumes the published `@open4id/sdk@1.1.1` from `esm.sh` (pinned in
 `index.html`), so it always tracks a released version: move the pin when a
 newer release ships.
 

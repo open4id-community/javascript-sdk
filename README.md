@@ -153,148 +153,22 @@ auth.trackEvent('boss_defeated', { origin: 'https://game.example.com' }); // SSR
   `appOpen()`, which stays a per-call host decision.
 
 Direct using? Import from CDN instead of installing:
-`https://unpkg.com/@open4id/sdk@1.1.0/dist/index.js`.
+`https://unpkg.com/@open4id/sdk@1.1.1/dist/index.js`.
 
 ## Runnable web examples
 
-This repository includes two no-build browser examples:
+This repository includes two no-build browser examples synchronized with the
+monorepo demo configuration:
 
 - [`web-sdk-minimal`](./web-sdk-minimal/) — headless client controls.
 - [`web-sdk-minimal-ui`](./web-sdk-minimal-ui/) — the SDK
   `<open4id-auth>` dialog element.
 
-Each example is pinned to `@open4id/sdk@1.1.0` and uses a public SDK key only.
-Replace the prefilled values with your own application's configuration before
-testing.
-
-### Step 2 — Create the client and bootstrap once
-
-```ts
-import { createAuthClient, SessionStorageSessionStore } from '@open4id/sdk';
-
-const auth = createAuthClient({
-  appId: 'app_0123abcd',               // from your Open4ID application
-  environment: 'production',           // development | sandbox | production
-  publicSdkKey: 'sdk_pk_...',         // public key only — never the secret key
-  endpoint: 'https://id.open4id.com/api', // optional — this production URL is the default; development uses its own URL
-  redirectUri: 'https://game.example.com/open4id/callback', // exact registered URI
-  // Opt-in: remember login across reloads (default is memory-only, lost on reload).
-  // storage: new SessionStorageSessionStore('open4id.session.app_0123abcd'),
-});
-
-await auth.bootstrap({ platform: 'web' });
-```
-
-### Step 3 — Drop in the login dialog
-
-```html
-<dialog id="login-dialog">
-  <open4id-auth id="login"></open4id-auth>
-</dialog>
-```
-
-```ts
-import { defineOpen4IDAuthElement } from '@open4id/sdk/ui';
-
-defineOpen4IDAuthElement();
-// `!`: the element exists (same markup above); showGameLobby/showLandingPage are yours.
-const login = document.querySelector('open4id-auth')!;
-const dialog = document.querySelector('dialog')!;
-login.setBootstrap(auth.getBootstrap());
-login.setAuthClient(auth);
-login.addEventListener('open4id-signed-in', () => {
-  dialog.close();
-  showGameLobby(auth.getSession());
-});
-login.addEventListener('open4id-signed-out', () => showLandingPage());
-login.addEventListener('open4id-account-deleted', () => showLandingPage());
-
-dialog.showModal(); // open it from your Login button
-```
-
-Email/password, sign-up, guest, Google, GitHub, Facebook, and Apple all
-render inside — no provider code on your side.
-
-### Step 4 — Use the session
-
-```ts
-auth.getSession();        // { accessToken, expiresAt, scope, userId } or null
-auth.getCachedUser();     // { sub, email? } or null
-await auth.ensureSession(); // no-op when still valid, rotates when near expiry
-```
-
-### Step 5 — Refresh, sign out, delete
-
-```ts
-await auth.ensureSession();  // call before important calls
-await auth.signOut();        // revoke server-side, clear local state
-await auth.deleteAccount();  // permanent; needs a signed-in session
-await auth.requestAccountDeletion('player@example.com'); // signed-out: emails a single-use deletion link
-```
-
-### Notice:
-- **Remember login across reloads:** pass `storage: new SessionStorageSessionStore('open4id.session.<appId>')` (see Sessions).
-
-### App-open analytics (optional)
-
-Call `appOpen()` once per page load to feed the dashboard's opens/devices
-counters. It is fire-and-forget: it never throws and never blocks startup.
-
-```ts
-auth.appOpen(); // cold start; resolves even when the network fails
-auth.getDeviceId();   // locally minted installation id (device_id)
-auth.resetDeviceId(); // debug/support reset hook
-```
-
-The id is a random UUID v4 minted locally and persisted in `localStorage`
-(memory-only when storage is unavailable). It is **attribution metadata,
-not a credential** — the server stores only a salted hash of it, clears it
-with the retention windows, and the id can never sign anything in.
-
-### Publisher events (`trackEvent`)
-
-`appOpen()` is automatic tracking. `trackEvent()` is the explicit one: call
-it when something the publisher cares about happened, and the Portal's
-**Events** tab charts it. Nothing calls it for you, and it never touches the
-install/open/MAU numbers.
-
-```ts
-auth.trackEvent('level_completed');                       // count
-auth.trackEvent('level_completed', { value: 42 });        // numeric aggregate
-auth.trackEvent('shop_opened', { occurredAt: nowSeconds }); // replay a buffered event
-auth.trackEvent('boss_defeated', { origin: 'https://game.example.com' }); // SSR only
-```
-
-- **Name**: lowercase snake_case, 2–40 characters. `open4id.*` is reserved
-  for automatic tracking and is refused, as are arbitrary properties — v1
-  stores a numeric `value` only.
-- **Pre-declared keys**: the Events tab is an allow-list — create the
-  event in the Portal first. The server silently discards entries whose
-  key is not a declared, active event (the batch answers with the
-  discarded count in `rejected`); siblings still write.
-- **Buffering**: events are queued and sent in batches of up to 20, at most
-  10 s after the first one. 100 events / 7 days survive in `localStorage`, so
-  a reload or a closed tab does not lose the tail. `pagehide` flushes the
-  pending batch with `sendBeacon` where available.
-- **Attribution**: when a session exists the batch carries its bearer, so the
-  event is attributed to the player (`last_user_id`). A signed-out or stale
-  session never blocks the send.
-- **Delivery**: transient failures (network, `429`, `5xx`) retry up to five
-  times with backoff; permanent ones (`400`, `401`, `413`) drop the batch.
-  Core API is at-least-once here, so a retry can inflate counts — treat the
-  numbers as usage trends, not an audit trail.
-- **Never throws**: `trackEvent()` is fire-and-forget. An uninitialized
-  client, an invalid name/value/timestamp, and every server error are
-  absorbed; invalid calls log one console warning and are dropped.
-- **Opting out**: `auth.setTrackingEnabled(false)` clears the buffered and
-  persisted event queue and stops sending. It does **not** affect
-  `appOpen()`, which stays a per-call host decision.
-
-Direct using? Import from CDN instead of installing:
-`https://unpkg.com/@open4id/sdk@1.1.0/dist/index.js`.
+Each example is pinned to `@open4id/sdk@1.1.1` and uses a public SDK key only.
+Replace the prefilled values before adapting an example to another
+application.
 
 ## Concepts: dialog element vs headless client
-
 
 The SDK has two surfaces over the same protocol (OAuth Authorization Code
 + PKCE, same token endpoint, same session shape):

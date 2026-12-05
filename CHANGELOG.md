@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1 (2026-12-05)
+
+- **Installation registration on bootstrap**: `bootstrap()` now sends the
+  locally minted `device_id` in the request body (browser calls only; an SSR
+  caller has no persistent installation and sends none), so the publisher
+  dashboard counts a new installation even when the host never calls
+  `appOpen()`. The Core API registers the id in `app_devices` without touching
+  open counters or player attribution; older servers reject the unknown field,
+  so this release requires a Core API that accepts it.
+- `appOpen()` and `bootstrap()` keep sending `X-Open4ID-SDK-Version` (now
+  `1.1.1`) and `X-Open4ID-Api-Version`, which the Core API stores as
+  `last_sdk_version` telemetry.
+
 ## 1.1.0 (2026-12-02)
 
 - **Direct PayPal player payments**: `payments.createCheckout({ productId,

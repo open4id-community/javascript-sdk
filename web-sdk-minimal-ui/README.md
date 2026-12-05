@@ -12,7 +12,7 @@ unchanged, so the dialog remembers the session: reopening it shows the
 account view, and the Account shortcuts jump straight into link-email,
 forgot-password (change password), delete-account, or logout.
 
-It consumes the published `@open4id/sdk@1.1.0` from `esm.sh` (pinned in
+It consumes the published `@open4id/sdk@1.1.1` from `esm.sh` (pinned in
 `index.html`), so it always tracks a released version: move the pin when a
 newer release ships.
 
